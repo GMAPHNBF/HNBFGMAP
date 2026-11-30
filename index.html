@@ -2160,7 +2160,50 @@
         #usageModal .pin-wrap input { width:80%; max-width:260px; padding:10px 12px; border:1.5px solid #cfe0ec; border-radius:10px; font-size:15px; text-align:center; }
         #usageModal .pin-wrap button { display:block; margin:12px auto 0; padding:10px 28px; border:0; border-radius:10px; background:linear-gradient(160deg,#1676aa,#0a5480); color:#fff; font-weight:800; cursor:pointer; }
         #usageModal .pin-err { color:#dc2626; font-size:12px; min-height:16px; margin-top:8px; font-weight:700; }
-    </style>
+    
+/* ===================== CHRISTMAS: Santa cap on the logo + snowfall ===================== */
+/* frames no longer clip, so the cap can sit on top of the logo; the shine is clipped by its own rounded box */
+.menu-logo-wrap, .hdr-logo-wrap { overflow: visible !important; }
+.menu-logo-wrap::after, .hdr-logo-wrap::after {
+    left: 0 !important; right: 0 !important; top: 0 !important; bottom: 0 !important;
+    width: auto !important; transform: none !important;
+    border-radius: inherit;
+    background: linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0.6) 50%, rgba(255,255,255,0) 62%, rgba(255,255,255,0) 100%) !important;
+    background-size: 300% 100% !important;
+    background-repeat: no-repeat !important;
+    animation: logoShineBg 4.5s ease-in-out infinite !important;
+}
+@keyframes logoShineBg { 0%, 55% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+
+.santa-cap {
+    position: absolute; left: 0; top: 0;
+    width: 60px; height: 45px;
+    z-index: 6; pointer-events: none;
+    transform-origin: 50% 92%;
+    transform: rotate(-14deg);
+    animation: santaSway 3.6s ease-in-out infinite;
+    opacity: 0;
+    transition: opacity .35s ease;
+}
+.santa-cap.ready { opacity: 1; }
+.santa-cap-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+@keyframes santaSway {
+    0%, 100% { transform: rotate(-14deg); }
+    50%      { transform: rotate(-10deg) translateY(-1px); }
+}
+#hnbSnow {
+    position: fixed; left: 0; top: 0; width: 100vw; height: 100vh;
+    pointer-events: none; z-index: 99999;
+}
+@media print { #hnbSnow, .santa-cap { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .santa-cap { animation: none; } }
+
+/* Santa-face mouse pointer (mouse only; touch screens have no pointer) */
+@media (hover: hover) and (pointer: fine) {
+    html, body, * , *::before, *::after { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='b' cx='.4' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23dfe8f2'/%3E%3C/radialGradient%3E%3ClinearGradient id='h' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff5a5f'/%3E%3Cstop offset='1' stop-color='%23b80f26'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 30 C8 36 12 56 32 60 C52 56 56 36 54 30 Z' fill='url(%23b)' stroke='%2399aec4' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='33' rx='17' ry='14' fill='%23ffd9b8' stroke='%23d9a47e' stroke-width='1'/%3E%3Ccircle cx='25' cy='31' r='2' fill='%23222'/%3E%3Ccircle cx='39' cy='31' r='2' fill='%23222'/%3E%3Ccircle cx='21' cy='37' r='3.2' fill='%23ff9a9a' opacity='.7'/%3E%3Ccircle cx='43' cy='37' r='3.2' fill='%23ff9a9a' opacity='.7'/%3E%3Ccircle cx='32' cy='36' r='3.4' fill='%23f2877a'/%3E%3Cpath d='M20 43 C26 40 38 40 44 43 C42 52 22 52 20 43 Z' fill='url(%23b)'/%3E%3Cpath d='M27 45 Q32 48 37 45' fill='none' stroke='%23c9772f' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M13 26 C13 12 26 5 36 6 C46 7 52 15 54 26 Z' fill='url(%23h)'/%3E%3Cpath d='M36 6 C48 4 58 14 56 24 C52 16 46 14 42 15 Z' fill='%23d3122a'/%3E%3Crect x='9' y='22' width='46' height='9' rx='4.5' fill='%23fff' stroke='%23c9d6e4' stroke-width='1'/%3E%3Ccircle cx='57' cy='24' r='5.5' fill='%23fff' stroke='%23c9d6e4' stroke-width='1'/%3E%3C/svg%3E") 20 20, auto !important; }
+    input[type="text"], input[type="search"], input[type="number"], textarea { cursor: text !important; }
+}
+</style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
@@ -3371,6 +3414,165 @@
         var csv=csvRows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
         var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='usage-'+metric+'-'+(isCustom()?(customFrom||'start')+'_to_'+(customTo||'today'):mode)+'-'+todayKeyLK()+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
     };
+})();
+</script>
+
+<script>
+/* ===================== CHRISTMAS: Santa cap on the logo ===================== */
+(function () {
+    var SVG = "<svg class=\"santa-cap-svg\" viewBox=\"0 0 240 180\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\">\n<defs>\n<linearGradient id=\"scRed\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ff5a5f\"/><stop offset=\".45\" stop-color=\"#e5162d\"/><stop offset=\"1\" stop-color=\"#a30b22\"/></linearGradient>\n<linearGradient id=\"scHi\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#fff\" stop-opacity=\".55\"/><stop offset=\"1\" stop-color=\"#fff\" stop-opacity=\"0\"/></linearGradient>\n<linearGradient id=\"scFur\" gradientUnits=\"userSpaceOnUse\" x1=\"0\" y1=\"106\" x2=\"0\" y2=\"174\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\".6\" stop-color=\"#f3f7fc\"/><stop offset=\"1\" stop-color=\"#d3deeb\"/></linearGradient>\n<radialGradient id=\"scPom\" cx=\".38\" cy=\".34\" r=\".75\"><stop offset=\"0\" stop-color=\"#fff\"/><stop offset=\".65\" stop-color=\"#eef4fa\"/><stop offset=\"1\" stop-color=\"#c3d3e4\"/></radialGradient>\n<linearGradient id=\"scShade\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#6d0516\" stop-opacity=\".0\"/><stop offset=\"1\" stop-color=\"#6d0516\" stop-opacity=\".55\"/></linearGradient>\n<filter id=\"scSh\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"150%\"><feDropShadow dx=\"0\" dy=\"3\" stdDeviation=\"3\" flood-color=\"#0b2a4a\" flood-opacity=\".38\"/></filter>\n</defs>\n<g filter=\"url(#scSh)\">\n<path d=\"M24 124 C20 74 52 28 104 22 C150 16 198 40 214 92 C196 80 176 82 164 94 C154 104 156 116 162 126 Z\" fill=\"url(#scRed)\"/>\n<path d=\"M24 100 L162 100 L162 126 L24 126 Z\" fill=\"url(#scShade)\" opacity=\".7\"/>\n<path d=\"M34 112 C34 74 60 40 104 34 C140 30 176 46 196 78\" fill=\"none\" stroke=\"url(#scHi)\" stroke-width=\"9\" stroke-linecap=\"round\" opacity=\".7\"/>\n<path d=\"M118 30 C126 60 128 90 124 122\" fill=\"none\" stroke=\"#7d0618\" stroke-opacity=\".26\" stroke-width=\"3\" stroke-linecap=\"round\"/>\n<path d=\"M74 44 C80 70 82 96 80 122\" fill=\"none\" stroke=\"#7d0618\" stroke-opacity=\".16\" stroke-width=\"2.5\" stroke-linecap=\"round\"/>\n<g fill=\"url(#scFur)\">\n<rect x=\"10\" y=\"112\" width=\"214\" height=\"46\" rx=\"23\"/>\n<circle cx=\"28\" cy=\"116\" r=\"15\"/><circle cx=\"54\" cy=\"111\" r=\"15\"/><circle cx=\"82\" cy=\"109\" r=\"15\"/><circle cx=\"110\" cy=\"108\" r=\"15\"/><circle cx=\"138\" cy=\"109\" r=\"15\"/><circle cx=\"166\" cy=\"111\" r=\"15\"/><circle cx=\"194\" cy=\"114\" r=\"15\"/><circle cx=\"214\" cy=\"122\" r=\"14\"/>\n<circle cx=\"26\" cy=\"152\" r=\"14\"/><circle cx=\"54\" cy=\"156\" r=\"14\"/><circle cx=\"84\" cy=\"158\" r=\"14\"/><circle cx=\"114\" cy=\"158\" r=\"14\"/><circle cx=\"144\" cy=\"158\" r=\"14\"/><circle cx=\"174\" cy=\"156\" r=\"14\"/><circle cx=\"202\" cy=\"150\" r=\"14\"/>\n</g>\n<g fill=\"#fff\" opacity=\".75\"><circle cx=\"40\" cy=\"126\" r=\"5\"/><circle cx=\"96\" cy=\"122\" r=\"4\"/><circle cx=\"150\" cy=\"126\" r=\"5\"/><circle cx=\"196\" cy=\"130\" r=\"4\"/></g>\n<circle cx=\"216\" cy=\"98\" r=\"19\" fill=\"url(#scPom)\"/>\n<circle cx=\"205\" cy=\"93\" r=\"8\" fill=\"#fff\" opacity=\".75\"/>\n</g>\n</svg>";
+    var caps = [];
+    function addCap(wrap) {
+        if (!wrap || wrap.querySelector('.santa-cap')) return;
+        var c = document.createElement('div');
+        c.className = 'santa-cap';
+        c.innerHTML = SVG.replace(/id="sc/g, 'id="sc' + caps.length + '_').replace(/url\(#sc/g, 'url(#sc' + caps.length + '_');
+        wrap.appendChild(c);
+        caps.push({ wrap: wrap, cap: c, img: wrap.querySelector('img') });
+    }
+    function place(o) {
+        var w = o.wrap, img = o.img, cap = o.cap;
+        if (!img) return;
+        var wr = w.getBoundingClientRect(), ir = img.getBoundingClientRect();
+        if (!ir.width || !ir.height || !wr.width) { cap.classList.remove('ready'); return; }
+        /* the logo image is 720x263; the "H" sits at its top-left corner */
+        var capW = Math.max(34, ir.width * 0.27);
+        var capH = capW * 0.75;
+        var hCenterX = ir.left - wr.left + ir.width * 0.115;
+        var left = hCenterX - capW * 0.5;
+        var bandBottom = capH * (168 / 180);
+        var top = (ir.top - wr.top) + ir.height * 0.075 - bandBottom;
+        cap.style.width = capW + 'px';
+        cap.style.height = capH + 'px';
+        cap.style.left = left + 'px';
+        cap.style.top = top + 'px';
+        cap.classList.add('ready');
+    }
+    function placeAll() { caps.forEach(place); }
+    function init() {
+        document.querySelectorAll('.menu-logo-wrap, .hdr-logo-wrap').forEach(addCap);
+        caps.forEach(function (o) {
+            if (o.img && !o.img.complete) o.img.addEventListener('load', placeAll);
+            if (window.ResizeObserver) { try { new ResizeObserver(placeAll).observe(o.wrap); } catch (e) {} }
+        });
+        placeAll();
+        setTimeout(placeAll, 300); setTimeout(placeAll, 1200);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+    window.addEventListener('load', placeAll);
+    window.addEventListener('resize', placeAll);
+    /* wizard steps are shown/hidden dynamically: re-place whenever something changes */
+    try { new MutationObserver(function () { requestAnimationFrame(placeAll); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] }); } catch (e) {}
+})();
+
+/* ===================== CHRISTMAS: snowfall (hundreds of flakes) ===================== */
+(function () {
+    if (window.__hnbSnow) return; window.__hnbSnow = true;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cv = document.createElement('canvas');
+    cv.id = 'hnbSnow'; cv.setAttribute('aria-hidden', 'true');
+    var ctx = cv.getContext('2d');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, flakes = [];
+
+    function sprite(kind, px) {
+        var c = document.createElement('canvas'); c.width = c.height = px;
+        var g = c.getContext('2d'), m = px / 2;
+        if (kind === 'soft') {                              /* round, soft-edged flake */
+            var gr = g.createRadialGradient(m, m, 0, m, m, m);
+            gr.addColorStop(0, 'rgba(255,255,255,1)');
+            gr.addColorStop(0.45, 'rgba(255,255,255,0.95)');
+            gr.addColorStop(0.75, 'rgba(214,236,255,0.55)');
+            gr.addColorStop(1, 'rgba(190,225,255,0)');
+            g.fillStyle = gr; g.beginPath(); g.arc(m, m, m, 0, 6.2832); g.fill();
+        } else {                                            /* six-armed crystal */
+            g.translate(m, m); g.lineCap = 'round';
+            function arms(w, col) {
+                g.strokeStyle = col; g.lineWidth = w;
+                for (var i = 0; i < 6; i++) {
+                    g.save(); g.rotate(i * Math.PI / 3);
+                    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -m * 0.86);
+                    g.moveTo(0, -m * 0.5); g.lineTo(-m * 0.24, -m * 0.72);
+                    g.moveTo(0, -m * 0.5); g.lineTo(m * 0.24, -m * 0.72);
+                    g.moveTo(0, -m * 0.28); g.lineTo(-m * 0.16, -m * 0.42);
+                    g.moveTo(0, -m * 0.28); g.lineTo(m * 0.16, -m * 0.42);
+                    g.stroke(); g.restore();
+                }
+            }
+            g.shadowColor = 'rgba(120,185,240,0.9)'; g.shadowBlur = px * 0.08;
+            arms(px * 0.085, 'rgba(150,200,245,0.75)');     /* soft blue edge so it shows on white too */
+            g.shadowBlur = 0;
+            arms(px * 0.045, 'rgba(255,255,255,1)');
+            g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, px * 0.05, 0, 6.2832); g.fill();
+        }
+        return c;
+    }
+    var SOFT = sprite('soft', 64), CRYS = [sprite('crys', 128), sprite('crys', 128)];
+
+    function make(initial) {
+        var z = Math.random(); z = z * z * 0.55 + z * 0.45;  /* more far flakes than near ones */
+        var crystal = z > 0.62 && Math.random() < 0.7;
+        var size = crystal ? 10 + z * 16 : 2 + z * 8.5;
+        return {
+            x: Math.random() * (W + 120) - 60,
+            y: initial ? Math.random() * H : -size - Math.random() * 40,
+            z: z, size: size, crystal: crystal,
+            img: crystal ? CRYS[(Math.random() * CRYS.length) | 0] : SOFT,
+            vy: (22 + z * 70) * (0.75 + Math.random() * 0.5),
+            amp: 8 + Math.random() * 26 * (0.4 + z),
+            fr: 0.35 + Math.random() * 0.9,
+            ph: Math.random() * 6.2832,
+            rot: Math.random() * 6.2832,
+            vr: (Math.random() - 0.5) * (crystal ? 1.4 : 0),
+            a: 0.5 + z * 0.5
+        };
+    }
+    function resize() {
+        W = window.innerWidth; H = window.innerHeight;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var n = Math.max(170, Math.min(420, Math.round(W * H / 5200)));
+        if (reduce) n = Math.round(n * 0.35);
+        while (flakes.length < n) flakes.push(make(true));
+        if (flakes.length > n) flakes.length = n;
+    }
+    var last = 0, t = 0;
+    function frame(ts) {
+        var dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; t += dt;
+        ctx.clearRect(0, 0, W, H);
+        var wind = Math.sin(t * 0.18) * 16 + Math.sin(t * 0.07 + 1.3) * 10 + 8;   /* slow, changing breeze */
+        var k = reduce ? 0.5 : 1;
+        for (var i = 0; i < flakes.length; i++) {
+            var f = flakes[i];
+            f.y += f.vy * dt * k;
+            f.x += (wind * (0.25 + f.z) + Math.cos(t * f.fr + f.ph) * f.amp * 0.6) * dt * k;
+            f.rot += f.vr * dt * k;
+            if (f.y - f.size > H || f.x > W + 80 || f.x < -80) {
+                var n = make(false);
+                if (f.x > W + 80) n.x = -40 - Math.random() * 40;
+                else if (f.x < -80) n.x = W + 40;
+                flakes[i] = f = n;
+            }
+            var tw = f.crystal ? 0.88 + 0.12 * Math.sin(t * 2 + f.ph * 3) : 1;
+            ctx.globalAlpha = f.a * tw;
+            if (f.crystal) {
+                ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.rot);
+                ctx.drawImage(f.img, -f.size / 2, -f.size / 2, f.size, f.size);
+                ctx.restore();
+            } else {
+                var s = f.size * 1.5;
+                ctx.drawImage(f.img, f.x - s / 2, f.y - s / 2, s, s);
+            }
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(frame);
+    }
+    function start() {
+        document.body.appendChild(cv);
+        resize();
+        window.addEventListener('resize', resize);
+        requestAnimationFrame(frame);
+    }
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 </script>
 </body>
