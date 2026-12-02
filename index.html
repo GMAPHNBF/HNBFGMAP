@@ -2544,6 +2544,7 @@
                 <button class="usage-metric" data-metric="features" onclick="setUsageMetric('features')">🧩 Features</button>
                 <button class="usage-metric" data-metric="branches" onclick="setUsageMetric('branches')">🏢 Branches</button>
                 <button class="usage-metric" data-metric="hours" onclick="setUsageMetric('hours')">🕒 Peak hours</button>
+                <button class="usage-metric" data-metric="help" onclick="setUsageMetric('help')">🎅 Santa helps</button>
             </div>
             <div class="usage-tabs">
                 <button class="usage-tab" data-mode="daily" onclick="setUsageMode('daily')">Daily</button>
@@ -3315,6 +3316,7 @@
     // ---------- TRACKING ----------
     function bump(path){ try{ if(db) db.ref(path).transaction(function(n){return (n||0)+1;}); }catch(e){} }
     function track(kind,name){ bump('usage/'+kind+'/'+safe(name)+'/'+todayKeyLK()); }
+    window.__hnbTrackHelp=function(){ try{ track('help','Santa helped'); }catch(e){} };
     function hourLK(){ try{return pad(+new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Colombo',hour:'2-digit',hour12:false}).format(new Date())%24);}catch(e){return pad(new Date().getHours());} }
     document.addEventListener('DOMContentLoaded',function(){
         bump('usage/hours/'+todayKeyLK()+'/'+hourLK());
@@ -3363,8 +3365,11 @@
         var e=rangeEnd(),src=usage.hours||{}; Object.keys(src).forEach(function(day){ if(day>=c&&day<=e) Object.keys(src[day]||{}).forEach(function(hh){ if(out[+hh]) out[+hh].v+=Number(src[day][hh])||0; }); });
         return out;
     }
-    function visitorSeries(){
-        var today=todayLK(),out=[],i; var ent=Object.keys(daily||{}).map(function(k){var d=parseKey(k);return d?{d:d,v:Number(daily[k])||0}:null;}).filter(Boolean);
+    function helpDaily(){
+        var out={},src=usage.help||{}; Object.keys(src).forEach(function(n){ Object.keys(src[n]||{}).forEach(function(day){ out[day]=(out[day]||0)+(Number(src[n][day])||0); }); }); return out;
+    }
+    function visitorSeries(srcData){
+        var D=srcData||daily,today=todayLK(),out=[],i; var ent=Object.keys(D||{}).map(function(k){var d=parseKey(k);return d?{d:d,v:Number(D[k])||0}:null;}).filter(Boolean);
         if(isCustom()){
             var a=customFrom?parseKey(customFrom):null, b=customTo?parseKey(customTo):new Date(today.getTime());
             if(!a){ a=new Date(b.getTime()); a.setUTCDate(a.getUTCDate()-29); ent.forEach(function(x){ if(x.d<a&&x.d<=b) a=new Date(x.d.getTime()); }); }
@@ -3421,11 +3426,11 @@
     function render(){
         if(daily===null)return;
         var det=document.getElementById('usageDetail'); det.textContent='';
-        if(metric==='visitors'){
-            var s=visitorSeries(),total=s.reduce(function(a,b){return a+b.v;},0),peak=s.reduce(function(a,b){return Math.max(a,b.v);},0);
+        if(metric==='visitors'||metric==='help'){
+            var s=visitorSeries(metric==='help'?helpDaily():null),total=s.reduce(function(a,b){return a+b.v;},0),peak=s.reduce(function(a,b){return Math.max(a,b.v);},0);
             var fi=0;while(fi<s.length&&s[fi].v===0)fi++;var act=s.slice(fi),avg=act.length?Math.round(total/act.length):0;
             setStats(total,avg,peak); drawBars(s,s.length>8&&mode!=='yearly');
-            csvRows=[['period','visitors']].concat(s.map(function(b){return [b.full,b.v];}));
+            csvRows=[['period',metric==='help'?'santa helps':'visitors']].concat(s.map(function(b){return [b.full,b.v];}));
             if(isCustom()){det.textContent=rangeLabel()+' · tap a bar for details';} else if(s.length>=2){var cur=s[s.length-1].v,prev=s[s.length-2].v; if(prev>0){var pc=Math.round((cur-prev)/prev*100);det.textContent=(pc>=0?'▲ ':'▼ ')+Math.abs(pc)+'% vs previous period (current still in progress)';}else det.textContent='Tap a bar to see details';}
         } else if(metric==='hours'){
             var hs=hoursSeries(),t=hs.reduce(function(a,b){return a+b.v;},0),p=hs.reduce(function(a,b){return Math.max(a,b.v);},0);
@@ -3776,7 +3781,25 @@
             wr.innerHTML = src.outerHTML.replace(/id="sl/g, 'id="xcl').replace(/url\(#sl/g, 'url(#xcl').replace(/href="#sl/g, 'href="#xcl');
             wr.style.transform = T(vw + 30, y, 0); document.body.appendChild(wr);
             /* 1. fly in towards the tree */
-            await anim(wr, [{ transform: T(vw + 30, y, 0) }, { transform: T(hitX, y + 6, -2) }], { duration: Math.max(3200, (vw - hitX) * 5.5), easing: 'ease-in' });
+            var fly = wr.animate([{ transform: T(vw + 30, y, 0) }, { transform: T(hitX, y + 6, -2) }], { duration: Math.max(3200, (vw - hitX) * 5.5), easing: 'ease-in', fill: 'forwards' });
+            wr.style.pointerEvents = 'auto'; wr.style.cursor = 'grab'; wr.style.touchAction = 'none';
+            var grabbed = new Promise(function (res) { wr.addEventListener('pointerdown', function (e) { e.preventDefault(); res('caught'); }, { once: true }); });
+            var flew = fly.finished.then(function () { return 'done'; }, function () { return 'cancel'; });
+            var outcome = await Promise.race([flew, grabbed]);
+            wr.style.pointerEvents = 'none'; wr.style.cursor = '';
+            if (outcome === 'caught') {
+                /* 1b. caught by hand: Santa stops in mid-air, says hi, then flies off safely (no crash) */
+                var cr = wr.getBoundingClientRect(); fly.cancel(); wr.style.transform = T(cr.left, cr.top, 0);
+                say = document.createElement('div'); say.className = 'xc-say';
+                say.innerHTML = '🎅 Whoa! You caught me!<br>Thanks, <b>HNB Finance</b>!<br>Merry Christmas! 🎄';
+                say.style.left = Math.max(110, Math.min(vw - 110, cr.left + cr.width * 0.5)) + 'px'; say.style.top = Math.max(90, cr.top - 4) + 'px';
+                document.body.appendChild(say);
+                burst(cr.left + cr.width * 0.5, cr.top + cr.height * 0.4, 40, 1.2, ['#ff4d57', '#ffd24d', '#4db3ff', '#7fb63f', '#fff', '#ff8fd0']);
+                await sleep(2600); say.remove(); say = null;
+                await anim(wr, [{ transform: T(cr.left, cr.top, 0) }, { transform: T(cr.left - vw * 0.2, cr.top - vh * 0.25, 6), offset: .4 }, { transform: T(-W - 80, -H - 60, -4) }], { duration: 3200, easing: 'ease-in-out' });
+                throw 'caught';
+            }
+            fly.cancel(); wr.style.transform = T(hitX, y + 6, -2);
             /* 2. CRASH */
             var ix = hitX + W * 0.03, iy = y + H * 0.4;
             wr.classList.add('xc-crash'); tree.classList.add('xt-shake');
@@ -3792,7 +3815,7 @@
             btn = document.createElement('button'); btn.type = 'button'; btn.className = 'xc-help'; btn.textContent = '🆘 Help!';
             btn.style.left = Math.max(70, Math.min(vw - 70, r.left + r.width * 0.5)) + 'px'; btn.style.top = Math.max(60, r.top - 4) + 'px';
             document.body.appendChild(btn);
-            await new Promise(function (res) { btn.onclick = res; setTimeout(res, 45000); });
+            await new Promise(function (res) { btn.onclick = function () { try { if (window.__hnbTrackHelp) window.__hnbTrackHelp(); } catch (e) {} res(); }; setTimeout(res, 45000); });
             btn.remove(); btn = null;
             /* 4. Santa says thanks, gets fixed, flies away */
             say = document.createElement('div'); say.className = 'xc-say';
