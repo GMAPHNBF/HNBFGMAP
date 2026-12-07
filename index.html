@@ -2201,8 +2201,8 @@
 @media print { #hnbSnow, .santa-cap { display: none !important; } }
 /* Santa's sleigh + reindeer: flies in from the right, passing behind the logo */
 .santa-sleigh {
-    position: absolute; left: 0; top: 0;
-    z-index: -1; pointer-events: none;
+    position: fixed; left: 0; top: 0;
+    position: fixed; z-index: 10001; pointer-events: none;
     opacity: 0;
     will-change: transform;
     animation: sleighFly var(--sl-dur, 14s) linear 1.2s infinite;
@@ -2271,6 +2271,13 @@
 @media (hover: hover) and (pointer: fine) {
     html, body, * , *::before, *::after { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='b' cx='.4' cy='.3' r='.9'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23dfe8f2'/%3E%3C/radialGradient%3E%3ClinearGradient id='h' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff5a5f'/%3E%3Cstop offset='1' stop-color='%23b80f26'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M10 30 C8 36 12 56 32 60 C52 56 56 36 54 30 Z' fill='url(%23b)' stroke='%2399aec4' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='33' rx='17' ry='14' fill='%23ffd9b8' stroke='%23d9a47e' stroke-width='1'/%3E%3Ccircle cx='25' cy='31' r='2' fill='%23222'/%3E%3Ccircle cx='39' cy='31' r='2' fill='%23222'/%3E%3Ccircle cx='21' cy='37' r='3.2' fill='%23ff9a9a' opacity='.7'/%3E%3Ccircle cx='43' cy='37' r='3.2' fill='%23ff9a9a' opacity='.7'/%3E%3Ccircle cx='32' cy='36' r='3.4' fill='%23f2877a'/%3E%3Cpath d='M20 43 C26 40 38 40 44 43 C42 52 22 52 20 43 Z' fill='url(%23b)'/%3E%3Cpath d='M27 45 Q32 48 37 45' fill='none' stroke='%23c9772f' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M13 26 C13 12 26 5 36 6 C46 7 52 15 54 26 Z' fill='url(%23h)'/%3E%3Cpath d='M36 6 C48 4 58 14 56 24 C52 16 46 14 42 15 Z' fill='%23d3122a'/%3E%3Crect x='9' y='22' width='46' height='9' rx='4.5' fill='%23fff' stroke='%23c9d6e4' stroke-width='1'/%3E%3Ccircle cx='57' cy='24' r='5.5' fill='%23fff' stroke='%23c9d6e4' stroke-width='1'/%3E%3C/svg%3E") 20 20, auto !important; }
     input[type="text"], input[type="search"], input[type="number"], textarea { cursor: text !important; }
+}
+
+/* ===== Gold Loan removed -> 12 buttons = 5 + 5 + 2 (last two centred) ===== */
+@media screen and (min-width: 768px) {
+    #step0 .menu-options-container.grid-mode .menu-item-btn.btn-opt-filetrack.btn-square-2cm { grid-column: span 2; }
+    #step0 .menu-options-container.grid-mode .menu-item-btn.btn-opt-tin.btn-square-2cm { grid-column: 4 / span 2; }
+    #step0 .menu-options-container.grid-mode .menu-item-btn.btn-opt-myreport.btn-square-2cm { grid-column: 6 / span 2; }
 }
 </style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -2419,16 +2426,6 @@
                     <span class="mini-spinner"></span> Opening...
                 </span>
             </a>
-            
-            <a href="https://gmaphnbf.github.io/gold/" target="_blank" class="menu-item-btn btn-opt-gold btn-square-2cm external-link">
-                <span class="btn-content">
-                    <span class="btn-icon">🥇</span><span>GOLD LOAN</span>
-                </span>
-                <span class="btn-inline-loader">
-                    <span class="mini-spinner"></span> Opening...
-                </span>
-            </a>
-            
             
             <a href="https://gmaphnbf.github.io/-LKR-to-Words/" target="_blank" class="menu-item-btn btn-opt-lkr btn-square-2cm external-link">
                 <span class="btn-content">
@@ -3507,20 +3504,25 @@
         s.className = 'santa-sleigh';
         var u = 'sl' + caps.length + '_';
         s.innerHTML = SLEIGH.replace(/id="sl/g, 'id="' + u).replace(/url\(#sl/g, 'url(#' + u).replace(/href="#sl/g, 'href="#' + u);
-        wrap.insertBefore(s, wrap.firstChild);
+        document.body.appendChild(s);
         caps.push({ wrap: wrap, cap: c, sl: s, img: wrap.querySelector('img') });
     }
     function setS(el, k, v) { if (el.style[k] !== v) el.style[k] = v; }
     function setV(el, k, v) { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); }
+    function wizardOpen() { var m = document.getElementById('wizardModal'); return !!m && getComputedStyle(m).display !== 'none'; }
     function placeSleigh(o, wr) {
         var sl = o.sl; if (!sl) return;
+        /* header logo sits behind the home menu: only one sleigh at a time */
+        if (!o.wrap.closest('.modal-overlay') && wizardOpen()) { setS(sl, 'display', 'none'); return; }
+        setS(sl, 'display', '');
         var vw = document.documentElement.clientWidth;
         var W = Math.round(Math.max(150, Math.min(wr.width * 0.95, wr.height * 3.0)));
         var Hh = Math.round(W * 150 / 440);
-        var x0 = Math.round(vw - wr.left + 30), x1 = -Math.round(wr.left + W + 30);
+        var x0 = Math.round(vw + 30), x1 = -Math.round(W + 30);
         var dur = Math.max(10, Math.round(2 * (x0 - x1) / 150));
         setS(sl, 'width', W + 'px'); setS(sl, 'height', Hh + 'px');
-        setS(sl, 'top', Math.round((wr.height - Hh) / 2) + 'px');
+        setS(sl, 'top', '0px');
+        setV(sl, '--sl-y', Math.round(wr.top + (wr.height - Hh) / 2) + 'px');
         setV(sl, '--sl-x0', x0 + 'px'); setV(sl, '--sl-x1', x1 + 'px');
         setV(sl, '--sl-dur', dur + 's');
     }
@@ -3528,7 +3530,7 @@
         var w = o.wrap, img = o.img, cap = o.cap;
         if (!img) return;
         var wr = w.getBoundingClientRect(), ir = img.getBoundingClientRect();
-        if (!ir.width || !ir.height || !wr.width) { cap.classList.remove('ready'); return; }
+        if (!ir.width || !ir.height || !wr.width) { cap.classList.remove('ready'); if (o.sl) setS(o.sl, 'display', 'none'); return; }
         /* the logo image is 720x263; the "H" sits at its top-left corner */
         var capW = Math.max(34, ir.width * 0.27);
         var capH = capW * 0.75;
@@ -3544,6 +3546,28 @@
         placeSleigh(o, wr);
     }
     function placeAll() { caps.forEach(place); }
+    /* grab the flying sleigh with mouse or finger: hit-test the visible sleigh, hand over to the big draggable one */
+    function hitSleigh(x, y) {
+        for (var i = 0; i < caps.length; i++) {
+            var sl = caps[i].sl; if (!sl || sl.style.display === 'none') continue;
+            if (parseFloat(getComputedStyle(sl).opacity) < 0.5) continue;
+            var r = sl.getBoundingClientRect();
+            if (r.width && x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) return sl;
+        }
+        return null;
+    }
+    function busy() { return document.documentElement.classList.contains('xc-on'); }
+    document.addEventListener('touchstart', function (e) {
+        var t = e.touches[0];
+        if (!t || e.touches.length !== 1 || !e.cancelable) return;
+        /* pointerdown (which starts the grab) fires before touchstart, so a drag may already be running: still stop the page from scrolling */
+        if (document.querySelector('.xc-sleigh.xc-drag') || (!busy() && window.__hnbGrab && hitSleigh(t.clientX, t.clientY))) e.preventDefault();
+    }, { passive: false, capture: true });
+    document.addEventListener('pointerdown', function (e) {
+        if (busy() || !window.__hnbGrab || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        var sl = hitSleigh(e.clientX, e.clientY);
+        if (sl) { e.preventDefault(); window.__hnbGrab(e, sl); }
+    }, true);
     function init() {
         document.querySelectorAll('.menu-logo-wrap, .hdr-logo-wrap').forEach(addCap);
         caps.forEach(function (o) {
@@ -3556,6 +3580,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
     window.addEventListener('load', placeAll);
     window.addEventListener('resize', placeAll);
+    var scT = 0; window.addEventListener('scroll', function () { if (!scT) scT = requestAnimationFrame(function () { scT = 0; placeAll(); }); }, true);
     /* wizard steps are shown/hidden dynamically: re-place whenever something changes */
     try { new MutationObserver(function () { requestAnimationFrame(placeAll); }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['style', 'class'] }); } catch (e) {}
 })();
@@ -3679,13 +3704,14 @@
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var st = document.createElement('style');
     st.textContent =
-    '#xcTree{position:fixed;left:6px;bottom:6px;height:clamp(170px,38vh,360px);aspect-ratio:220/320;z-index:40;pointer-events:none}' +
+    '#xcTree{position:fixed;left:4px;bottom:4px;height:clamp(120px,27vh,300px);aspect-ratio:220/320;z-index:10001;pointer-events:none}' +
     '#xcTree svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 100%;filter:drop-shadow(0 6px 6px rgba(0,30,60,.3))}' +
     '#xcTree.xt-shake svg{animation:xtShake .9s ease-out}' +
     '.xt-lite{animation:xtTw 1.1s ease-in-out infinite alternate}.xt-star{transform-box:fill-box;transform-origin:center;animation:xtStar 1.4s ease-in-out infinite alternate}' +
     '@keyframes xtTw{from{opacity:.35}to{opacity:1}}@keyframes xtStar{from{transform:scale(.9)}to{transform:scale(1.15)}}' +
     '@keyframes xtShake{0%{transform:rotate(0)}15%{transform:rotate(-4deg)}35%{transform:rotate(3.2deg)}55%{transform:rotate(-2deg)}75%{transform:rotate(1.2deg)}100%{transform:rotate(0)}}' +
-    '.xc-sleigh{position:fixed;left:0;top:0;z-index:100000;pointer-events:none;will-change:transform}' +
+    '.xc-sleigh{position:fixed;left:0;top:0;z-index:100000;pointer-events:none;will-change:transform;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}' +
+    '.xc-sleigh,.xc-sleigh *{cursor:grab!important}.xc-sleigh.xc-drag,.xc-sleigh.xc-drag *{cursor:grabbing!important}' +
     '.xc-sleigh svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 5px 6px rgba(10,40,80,.35))}' +
     '.xc-on .santa-sleigh{visibility:hidden!important}' +
     '.xc-crash .deer,.xc-crash .deer *,.xc-crash .gift,.xc-crash .twk *,.xc-crash .dust *{animation-play-state:paused!important}' +
@@ -3697,6 +3723,7 @@
     '@keyframes xcPulse{from{transform:translate(-50%,-100%) scale(1)}to{transform:translate(-50%,-104%) scale(1.1)}}' +
     '.xc-say{position:fixed;z-index:100002;transform:translate(-50%,-100%);background:#fff;color:#0b2a4a;font:700 15px/1.35 Segoe UI,Arial,sans-serif;padding:12px 18px;border-radius:16px;border:3px solid #e5162d;box-shadow:0 8px 24px rgba(0,0,0,.4);text-align:center;max-width:80vw;animation:xcPop .35s cubic-bezier(.2,1.4,.4,1)}' +
     '.xc-say b{color:#a30b22}@keyframes xcPop{from{opacity:0;transform:translate(-50%,-90%) scale(.6)}to{opacity:1;transform:translate(-50%,-100%) scale(1)}}' +
+    '@media(max-width:767px){#xcTree{height:clamp(90px,15vh,130px)}}' +
     '@media print{#xcTree,.xc-sleigh,.xc-fx,.xc-help,.xc-say{display:none!important}}';
     document.head.appendChild(st);
 
@@ -3771,37 +3798,178 @@
         }
     }
 
-    async function show() {
+
+    /* ---------- falling gifts ---------- */
+    var falling = [], gRaf = 0, gLast = 0;
+    function gStep(now) {
+        var dt = Math.min(0.035, (now - gLast) / 1000); gLast = now;
+        falling.forEach(function (g) {
+            if (g.dead || g.fade) return;
+            g.vy += 1900 * dt; g.x += g.vx * dt; g.y += g.vy * dt; g.r += g.vr * dt;
+            if (g.y > g.floor) {
+                g.y = g.floor;
+                if (g.vy > 160) { g.vy *= -0.36; g.vx *= 0.7; g.vr *= 0.5; } else { g.vy = 0; g.vx *= 0.8; g.vr = 0; g.rest += dt; }
+            }
+            if (g.x < 0) { g.x = 0; g.vx = Math.abs(g.vx) * 0.5; }
+            if (g.x > innerWidth - g.size) { g.x = innerWidth - g.size; g.vx = -Math.abs(g.vx) * 0.5; }
+            if (g.rest > 3) {
+                g.fade = true; g.el.style.transition = 'opacity .7s'; g.el.style.opacity = 0;
+                setTimeout(function () { g.el.remove(); g.dead = true; }, 760);
+            }
+            g.el.style.transform = 'translate(' + g.x + 'px,' + g.y + 'px) rotate(' + g.r + 'deg)';
+        });
+        falling = falling.filter(function (g) { return !g.dead; });
+        gRaf = falling.length ? requestAnimationFrame(gStep) : 0;
+    }
+    function dropGift(x, y, vx, vy) {
+        var em = ['🎁', '🎁', '🎁', '🧸', '🎀', '🍬'], size = 22 + Math.random() * 14;
+        var el = fx(em[(Math.random() * em.length) | 0], size);
+        var g = { el: el, x: x, y: y, vx: vx, vy: vy, r: Math.random() * 360, vr: (Math.random() - 0.5) * 600, size: size, floor: innerHeight - size - 4 - Math.random() * 16, rest: 0 };
+        el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+        falling.push(g);
+        if (!gRaf) { gLast = performance.now(); gRaf = requestAnimationFrame(gStep); }
+    }
+
+    /* ---------- grab Santa (mouse or finger), drag him around, shake = gifts fall, throw = he flies away ---------- */
+    function dragSanta(wr, fly, ev0, W, H) {
+        return new Promise(function (finish) {
+            var vw = innerWidth, vh = innerHeight;
+            var mm = new DOMMatrixReadOnly(getComputedStyle(wr).transform);
+            var x = mm.e, y = mm.f, rot = Math.atan2(mm.b, mm.a) * 180 / Math.PI;
+            fly.cancel(); wr.style.transform = T(x, y, rot); wr.classList.add('xc-drag');
+            var pid = ev0.pointerId, offX = ev0.clientX - x, offY = ev0.clientY - y;
+            var samples = [{ t: performance.now(), x: ev0.clientX, y: ev0.clientY }];
+            var active = true, raf = 0, left = 14, rv = [], ext = { x: ev0.clientX, y: ev0.clientY }, dir = { x: 0, y: 0 };
+            var giftEls = wr.querySelectorAll('.gift');
+            var cols = ['#ff4d57', '#ffd24d', '#4db3ff', '#7fb63f', '#fff', '#ff8fd0'];
+            burst(ev0.clientX, ev0.clientY, 18, 0.8, cols);
+
+            function vel(now) {
+                while (samples.length > 1 && now - samples[0].t > 110) samples.shift();
+                var a = samples[0], b = samples[samples.length - 1], dt = (b.t - a.t) / 1000;
+                if (samples.length < 2 || dt < 0.012 || now - b.t > 100) return { x: 0, y: 0 };
+                return { x: (b.x - a.x) / dt, y: (b.y - a.y) / dt };
+            }
+            function spawnGift() {
+                var v = vel(performance.now());
+                dropGift(x + W * (0.74 + Math.random() * 0.2), y + H * (0.25 + Math.random() * 0.2),
+                         v.x * 0.35 + (Math.random() - 0.5) * 280, -(60 + Math.random() * 260) + v.y * 0.2);
+            }
+            function shakeDrop() {
+                if (left <= 0) return;
+                var n = left; left = 0;
+                giftEls.forEach(function (g) { g.style.visibility = 'hidden'; });
+                for (var i = 0; i < n; i++) setTimeout(spawnGift, i * 30);
+            }
+            function rev(axis, v, t) {
+                var d = dir[axis];
+                if (!d) { if (Math.abs(v - ext[axis]) > 10) { dir[axis] = v > ext[axis] ? 1 : -1; ext[axis] = v; } return; }
+                if ((v - ext[axis]) * d > 0) { ext[axis] = v; }
+                else if (Math.abs(v - ext[axis]) > 24) {
+                    dir[axis] = -d; ext[axis] = v; rv.push(t);
+                    while (rv.length && t - rv[0] > 1000) rv.shift();
+                    if (rv.length >= 3) shakeDrop();
+                }
+            }
+            function onMove(e) {
+                if (e.pointerId !== pid) return;
+                var t = performance.now();
+                x = e.clientX - offX; y = e.clientY - offY;
+                samples.push({ t: t, x: e.clientX, y: e.clientY }); if (samples.length > 40) samples.shift();
+                rev('x', e.clientX, t); rev('y', e.clientY, t);
+            }
+            function frame(now) {
+                if (!active) return;
+                var v = vel(now), tgt = Math.max(-24, Math.min(24, v.x / 50));
+                rot += (tgt - rot) * 0.2;
+                wr.style.transform = T(x, y, rot);
+                raf = requestAnimationFrame(frame);
+            }
+            function flingAway(vx, vy) {
+                var sp = Math.hypot(vx, vy), k = Math.min(3500 / sp, Math.max(1, 900 / sp));
+                vx *= k; vy *= k;
+                var spin = (vx >= 0 ? 1 : -1) * (160 + Math.min(300, sp / 8));
+                burst(x + W * 0.5, y + H * 0.5, 24, 1, cols);
+                return new Promise(function (res) {
+                    var last = performance.now(), t0 = last;
+                    (function step(now) {
+                        var dt = Math.min(0.04, (now - last) / 1000); last = now;
+                        x += vx * dt; y += vy * dt; rot += spin * dt;
+                        wr.style.transform = T(x, y, rot);
+                        if (x > vw + 80 || x + W < -80 || y > vh + 80 || y + H < -80 || now - t0 > 7000) return res();
+                        requestAnimationFrame(step);
+                    })(last);
+                });
+            }
+            async function hoverThenLeave() {
+                var say = document.createElement('div'); say.className = 'xc-say';
+                say.innerHTML = '🎅 Whoa! You caught me!<br>Thanks, <b>HNB Finance</b>!<br>Merry Christmas! 🎄';
+                say.style.left = Math.max(110, Math.min(vw - 110, x + W * 0.5)) + 'px'; say.style.top = Math.max(90, y - 4) + 'px';
+                document.body.appendChild(say);
+                burst(x + W * 0.5, y + H * 0.4, 40, 1.2, cols);
+                await sleep(2600); say.remove();
+                await anim(wr, [{ transform: T(x, y, rot) }, { transform: T(x - vw * 0.2, y - vh * 0.25, 6), offset: .4 }, { transform: T(-W - 80, -H - 60, -4) }], { duration: 3200, easing: 'ease-in-out' });
+            }
+            async function end(e) {
+                if (!active || (e && e.pointerId !== pid)) return;
+                active = false; cancelAnimationFrame(raf);
+                wr.removeEventListener('pointermove', onMove); wr.removeEventListener('pointerup', end); wr.removeEventListener('pointercancel', end);
+                try { wr.releasePointerCapture(pid); } catch (er) {}
+                wr.style.pointerEvents = 'none'; wr.classList.remove('xc-drag');
+                var v = vel(performance.now()), sp = Math.hypot(v.x, v.y);
+                try { if (sp > 420) await flingAway(v.x, v.y); else await hoverThenLeave(); } catch (er) {}
+                finish();
+            }
+            wr.addEventListener('pointermove', onMove); wr.addEventListener('pointerup', end); wr.addEventListener('pointercancel', end);
+            raf = requestAnimationFrame(frame);
+        });
+    }
+
+    var timer = 0;
+    function schedule(ms) { clearTimeout(timer); timer = setTimeout(function () { show(); }, ms); }
+    window.__hnbGrab = function (e, el) { show(e, el); };
+    async function show(grabEv, grabEl) {
         var wr = null, btn = null, say = null;
         try {
             var src = document.querySelector('.santa-sleigh svg');
-            if (running || document.hidden || !src || !tree.isConnected) return;
+            if (running || document.hidden || !src || !tree.isConnected) { if (!grabEv && !running) schedule(8000); return; }
             running = true; document.documentElement.classList.add('xc-on');
+            var ls = grabEl || Array.prototype.slice.call(document.querySelectorAll('.santa-sleigh')).filter(function (e) { return e.style.display !== 'none'; })[0];
             var vw = innerWidth, vh = innerHeight, tr = tree.getBoundingClientRect();
-            var W = Math.round(Math.max(180, Math.min(vw * 0.5, 400))), H = Math.round(W * 150 / 440);
-            var y = Math.max(16, tr.top + tr.height * 0.28 - H * 0.5), hitX = tr.left + tr.width * 0.6;
+            var W = Math.round(Math.max(180, Math.min(vw * 0.5, 400))), hitX = tr.left + tr.width * 0.6;
+            var sx = vw + 30, sy = null;
+            /* seamless hand-over: if the logo sleigh is on screen right now, the big sleigh starts exactly there (no pop, no cut) */
+            try {
+                var lr = ls && ls.getBoundingClientRect();
+                if (lr && lr.width > 40 && (grabEv || (parseFloat(getComputedStyle(ls).opacity) > 0.5 && lr.left > hitX + 40 && lr.left < vw - 10 && lr.bottom > 0 && lr.top < vh))) { sx = lr.left; sy = lr.top; W = Math.round(lr.width); }
+            } catch (e0) {}
+            var H = Math.round(W * 150 / 440);
+            var y = Math.max(16, tr.top + tr.height * 0.28 - H * 0.5);
+            if (sy === null) sy = y;
             wr = document.createElement('div'); wr.className = 'xc-sleigh'; wr.style.width = W + 'px'; wr.style.height = H + 'px';
             wr.innerHTML = src.outerHTML.replace(/id="sl/g, 'id="xcl').replace(/url\(#sl/g, 'url(#xcl').replace(/href="#sl/g, 'href="#xcl');
-            wr.style.transform = T(vw + 30, y, 0); document.body.appendChild(wr);
+            wr.style.transform = T(sx, sy, 0); document.body.appendChild(wr);
             /* 1. fly in towards the tree */
-            var fly = wr.animate([{ transform: T(vw + 30, y, 0) }, { transform: T(hitX, y + 6, -2) }], { duration: Math.max(3200, (vw - hitX) * 5.5), easing: 'ease-in', fill: 'forwards' });
-            wr.style.pointerEvents = 'auto'; wr.style.cursor = 'grab'; wr.style.touchAction = 'none';
-            var grabbed = new Promise(function (res) { wr.addEventListener('pointerdown', function (e) { e.preventDefault(); res('caught'); }, { once: true }); });
-            var flew = fly.finished.then(function () { return 'done'; }, function () { return 'cancel'; });
-            var outcome = await Promise.race([flew, grabbed]);
-            wr.style.pointerEvents = 'none'; wr.style.cursor = '';
-            if (outcome === 'caught') {
-                /* 1b. caught by hand: Santa stops in mid-air, says hi, then flies off safely (no crash) */
-                var cr = wr.getBoundingClientRect(); fly.cancel(); wr.style.transform = T(cr.left, cr.top, 0);
-                say = document.createElement('div'); say.className = 'xc-say';
-                say.innerHTML = '🎅 Whoa! You caught me!<br>Thanks, <b>HNB Finance</b>!<br>Merry Christmas! 🎄';
-                say.style.left = Math.max(110, Math.min(vw - 110, cr.left + cr.width * 0.5)) + 'px'; say.style.top = Math.max(90, cr.top - 4) + 'px';
-                document.body.appendChild(say);
-                burst(cr.left + cr.width * 0.5, cr.top + cr.height * 0.4, 40, 1.2, ['#ff4d57', '#ffd24d', '#4db3ff', '#7fb63f', '#fff', '#ff8fd0']);
-                await sleep(2600); say.remove(); say = null;
-                await anim(wr, [{ transform: T(cr.left, cr.top, 0) }, { transform: T(cr.left - vw * 0.2, cr.top - vh * 0.25, 6), offset: .4 }, { transform: T(-W - 80, -H - 60, -4) }], { duration: 3200, easing: 'ease-in-out' });
+            var fly, outcome;
+            if (grabEv) {
+                /* grabbed straight from the flying sleigh: the big one takes over exactly where it was and is already in the hand */
+                fly = { cancel: function () {} }; outcome = grabEv;
+                wr.style.pointerEvents = 'auto'; wr.style.touchAction = 'none';
+                try { wr.setPointerCapture(grabEv.pointerId); } catch (er) {}
+            } else {
+                /* 1. fly in towards the tree (slower on phones so it can be caught) */
+                fly = wr.animate([{ transform: T(sx, sy, 0) }, { transform: T(hitX, y + 6, -2) }], { duration: Math.max(vw < 768 ? 6000 : 3200, (sx - hitX) * (vw < 768 ? 12 : 5.5)), easing: 'ease-in', fill: 'forwards' });
+                wr.style.pointerEvents = 'auto'; wr.style.touchAction = 'none';
+                var grabbed = new Promise(function (res) { wr.addEventListener('pointerdown', function (e) { e.preventDefault(); try { wr.setPointerCapture(e.pointerId); } catch (er) {} res(e); }, { once: true }); });
+                var flew = fly.finished.then(function () { return 'done'; }, function () { return 'cancel'; });
+                outcome = await Promise.race([flew, grabbed]);
+            }
+            if (outcome !== 'done' && outcome !== 'cancel') {
+                /* 1b. caught by hand: drag it around, shake = gifts fall, throw = flies away */
+                await dragSanta(wr, fly, outcome, W, H);
                 throw 'caught';
             }
+            wr.style.pointerEvents = 'none';
             fly.cancel(); wr.style.transform = T(hitX, y + 6, -2);
             /* 2. CRASH */
             var ix = hitX + W * 0.03, iy = y + H * 0.4;
@@ -3834,9 +4002,10 @@
         } catch (e) { /* ignore */ }
         if (btn) btn.remove(); if (say) say.remove(); if (wr) wr.remove();
         document.documentElement.classList.remove('xc-on'); running = false;
-        setTimeout(show, 55000);
+        document.querySelectorAll('.santa-sleigh').forEach(function (s) { s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; });
+        schedule(55000);
     }
-    setTimeout(show, 6000);
+    schedule(6000);
 })();
 </script>
 </body>
