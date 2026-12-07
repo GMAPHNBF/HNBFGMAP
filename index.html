@@ -2279,7 +2279,53 @@
     #step0 .menu-options-container.grid-mode .menu-item-btn.btn-opt-tin.btn-square-2cm { grid-column: 4 / span 2; }
     #step0 .menu-options-container.grid-mode .menu-item-btn.btn-opt-myreport.btn-square-2cm { grid-column: 6 / span 2; }
 }
-</style>
+
+        /* ===== LIVE WEATHER BAR ===== */
+        .wx-bar { background: linear-gradient(135deg, #004a99, #0a6fd8); color: #fff; padding: 8px 16px; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; min-height: 22px; }
+        .wx-main { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+        .wx-icon { font-size: 26px; line-height: 1; }
+        .wx-temp { font-size: 20px; font-weight: 700; }
+        .wx-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; opacity: .95; font-size: 12px; justify-content: center; }
+        .wx-loc { opacity: .9; font-size: 12px; }
+        .wx-btn { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.5); color: #fff; border-radius: 14px; padding: 3px 12px; font-size: 12px; cursor: pointer; }
+
+        /* ===== AUTO DAY / NIGHT THEME (screen only, never affects print) ===== */
+        .theme-btn { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.5); color: #fff; border-radius: 14px; padding: 3px 10px; font-size: 14px; cursor: pointer; }
+        @media screen {
+            body, .container, .controls, .info-grid, .footer, input, select, .modal-box { transition: background-color .4s, color .4s; }
+            body.night { background: #0b1220; color: #e2e8f0; color-scheme: dark; }
+            body.night .container { background: #111a2e; box-shadow: 0 15px 35px rgba(0,0,0,.6); }
+            body.night .controls, body.night .info-grid, body.night .footer { background: #111a2e; border-color: #243049; }
+            body.night input, body.night select, body.night textarea { background: #1b2740; color: #e2e8f0; border-color: #33425f; }
+            body.night input::placeholder { color: #8a99b5; }
+            body.night select { color: #e2e8f0; }
+            body.night .info-box b { color: #7db8ff; }
+            body.night .info-box span { color: #e2e8f0; }
+            body.night .container .header { background-color: #0d1526 !important; border-color: #243049; }
+            body.night .header h1 { color: #9fd0ff; }
+            body.night .container .controls button, body.night .container .header-btn-group button { filter: brightness(.78) saturate(1.05); }
+            body.night #hnbSnow, body.night .santa-cap { opacity: .9; }
+            body.night .btn-live { background: #052e1a; color: #86efac; border-color: #166534; }
+            body.night #map { background: #1b2740; }
+            body.night .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.95); }
+            body.night .modal-box { background: #131c31; color: #e2e8f0; box-shadow: 0 20px 40px rgba(0,0,0,.7); }
+            body.night .modal-box h2 { color: #7db8ff; }
+            body.night .modal-box label { color: #b6c2d9; }
+            body.night .modal-box p { color: #b6c2d9; }
+            body.night .alert-box { background: #131c31; }
+            body.night .alert-msg { background: #3b1620; color: #fda4af; }
+            body.night .ios-fallback-msg { background: #3b1620; color: #fecaca; }
+            body.night #branchSearchInput, body.night .branch-list-container { background: #1b2740 !important; color: #e2e8f0; }
+            body.night #branchSearchInput:focus { background: #22304d !important; }
+            body.night .branch-item { background: #1b2740; color: #dbe5f5; }
+            body.night .branch-item:hover { background: #26365a; }
+            body.night .map-search .ms-row, body.night .map-search .ms-list { background: #1b2740; color: #e2e8f0; }
+            body.night .map-search .ms-item:hover { background: #26365a; }
+            body.night #usageModal .usage-box { background: #131c31; color: #e2e8f0; }
+            body.night #usageModal .usage-stat, body.night #usageModal .usage-chart-wrap, body.night #usageModal .usage-metric,
+            body.night #usageModal .usage-csv, body.night #usageModal .usage-range button, body.night #usageModal .usage-range input { background: #1b2740; color: #9fd0ff; }
+        }
+    </style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
@@ -2291,6 +2337,10 @@
     <div class="status-item">SPEED: <span id="netSpeed">0.00 Mbps</span></div>
     <div class="status-item">DATE: <span id="curDate">--/--/----</span></div>
     <div class="status-item">TIME: <span id="curTime">00:00:00</span></div>
+</div>
+
+<div class="wx-bar no-print" id="wxBar">
+    <span id="wxLoading">⏳ Getting weather...</span>
 </div>
 
 <div class="container">
@@ -4224,6 +4274,86 @@
         });
     }
     if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
+})();
+</script>
+
+<script>
+(function () {
+    var bar = document.getElementById('wxBar');
+    if (!bar) return;
+    var CODES = {0:['☀️','Clear sky'],1:['🌤️','Mostly clear'],2:['⛅','Partly cloudy'],3:['☁️','Overcast'],45:['🌫️','Fog'],48:['🌫️','Rime fog'],51:['🌦️','Light drizzle'],53:['🌦️','Drizzle'],55:['🌧️','Heavy drizzle'],56:['🌧️','Freezing drizzle'],57:['🌧️','Freezing drizzle'],61:['🌧️','Light rain'],63:['🌧️','Rain'],65:['🌧️','Heavy rain'],66:['🌧️','Freezing rain'],67:['🌧️','Freezing rain'],71:['🌨️','Light snow'],73:['🌨️','Snow'],75:['❄️','Heavy snow'],77:['🌨️','Snow grains'],80:['🌦️','Rain showers'],81:['🌧️','Rain showers'],82:['⛈️','Violent showers'],85:['🌨️','Snow showers'],86:['🌨️','Snow showers'],95:['⛈️','Thunderstorm'],96:['⛈️','Thunderstorm, hail'],99:['⛈️','Thunderstorm, hail']};
+    var lastPos = null;
+    var manualTheme = false;
+    function setNight(on) {
+        document.body.classList.toggle('night', !!on);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+        m.content = on ? '#0b1220' : '#f4f7f9';
+        var b = document.getElementById('themeBtn');
+        if (b) b.textContent = on ? '☀️' : '🌙';
+    }
+    function hourIsNight() { var h = new Date().getHours(); return h < 6 || h >= 18; }
+    function autoTheme(isDay) {
+        if (manualTheme) return;
+        setNight(typeof isDay === 'number' ? !isDay : hourIsNight());
+    }
+    var lastIsDay;
+    autoTheme();
+    setInterval(function () { autoTheme(lastIsDay); }, 60000);
+    function bindThemeBtn() {
+        var b = document.getElementById('themeBtn');
+        if (!b) return;
+        b.textContent = document.body.classList.contains('night') ? '☀️' : '🌙';
+        b.onclick = function () { manualTheme = true; setNight(!document.body.classList.contains('night')); };
+    }
+
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+    function showError(msg) {
+        bar.innerHTML = '<span>🌡️ ' + esc(msg) + '</span> <button class="wx-btn" id="wxRetry">Retry</button>';
+        document.getElementById('wxRetry').onclick = start;
+        bar.insertAdjacentHTML('beforeend', ' <button class="theme-btn" id="themeBtn" title="Day / Night"></button>');
+        bindThemeBtn();
+    }
+
+    function render(d, place) {
+        var c = d.current, w = CODES[c.weather_code] || ['🌡️', 'Unknown'];
+        lastIsDay = c.is_day; autoTheme(c.is_day);
+        bar.innerHTML =
+            '<div class="wx-main"><span class="wx-icon">' + w[0] + '</span><span class="wx-temp">' + Math.round(c.temperature_2m) + '°C</span><span>' + w[1] + '</span></div>' +
+            '<div class="wx-meta"><span>Feels ' + Math.round(c.apparent_temperature) + '°C</span><span>💧 ' + c.relative_humidity_2m + '%</span><span>💨 ' + Math.round(c.wind_speed_10m) + ' km/h</span><span>🌧️ ' + c.precipitation + ' mm</span></div>' +
+            (place ? '<div class="wx-loc">📍 ' + esc(place) + '</div>' : '') +
+            '<button class="theme-btn" id="themeBtn" title="Day / Night"></button>';
+        bindThemeBtn();
+    }
+
+    function fetchWeather(lat, lon) {
+        var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
+            '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day&timezone=auto';
+        var geo = 'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=en';
+        Promise.all([
+            fetch(url).then(function (r) { return r.json(); }),
+            fetch(geo).then(function (r) { return r.json(); }).catch(function () { return null; })
+        ]).then(function (res) {
+            if (!res[0] || !res[0].current) throw new Error('no data');
+            var g = res[1], place = g ? [g.city || g.locality, g.principalSubdivision].filter(Boolean).join(', ') : '';
+            render(res[0], place);
+        }).catch(function () { showError('Weather unavailable'); });
+    }
+
+    function start() {
+        if (!navigator.geolocation) { showError('Location not supported'); return; }
+        bar.innerHTML = '<span>⏳ Getting weather...</span>';
+        navigator.geolocation.getCurrentPosition(function (p) {
+            lastPos = p.coords;
+            fetchWeather(p.coords.latitude.toFixed(4), p.coords.longitude.toFixed(4));
+        }, function (e) {
+            showError(e.code === 1 ? 'Allow location to see weather' : 'Location unavailable');
+        }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+    }
+
+    start();
+    setInterval(function () { if (lastPos) fetchWeather(lastPos.latitude.toFixed(4), lastPos.longitude.toFixed(4)); }, 15 * 60 * 1000);
 })();
 </script>
 </body>
