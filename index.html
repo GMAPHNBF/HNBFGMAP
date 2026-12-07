@@ -3594,6 +3594,59 @@
     var ctx = cv.getContext('2d');
     var dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0, flakes = [];
 
+    /* ---- snow that lands and piles up along the bottom; sweep the mouse / a finger through it to clear it ---- */
+    var CW = 4, cols = 0, pile = new Float32Array(0), cap = new Float32Array(0), puffs = [];
+    window.__hnbSnowPile = function () { return pile; };
+    function deposit(c, A) {
+        for (var d = -3; d <= 3; d++) {
+            var j = c + d; if (j < 0 || j >= cols) continue;
+            var room = cap[j] - pile[j]; if (room <= 0) continue;
+            pile[j] += Math.min(room, A * Math.exp(-d * d / 3) / 3);
+        }
+    }
+    function relax() {                                  /* heaps slump into soft slopes */
+        var sl = 1.5, i, d, t;
+        for (i = 1; i < cols; i++) { d = pile[i] - pile[i - 1]; if (d > sl) { t = (d - sl) * 0.5; pile[i] -= t; pile[i - 1] += t; } else if (d < -sl) { t = (-d - sl) * 0.5; pile[i] += t; pile[i - 1] -= t; } }
+        for (i = cols - 1; i > 0; i--) { d = pile[i] - pile[i - 1]; if (d > sl) { t = (d - sl) * 0.5; pile[i] -= t; pile[i - 1] += t; } else if (d < -sl) { t = (-d - sl) * 0.5; pile[i] += t; pile[i - 1] -= t; } }
+    }
+    function drawPile() {
+        var mx = 0, i; for (i = 0; i < cols; i++) if (pile[i] > mx) mx = pile[i];
+        if (mx < 0.4) return;
+        ctx.beginPath(); ctx.moveTo(-2, H + 2);
+        for (i = 0; i < cols; i++) ctx.lineTo(i * CW, H - pile[i]);
+        ctx.lineTo(W + CW, H - pile[cols - 1]); ctx.lineTo(W + CW, H + 2); ctx.closePath();
+        var g = ctx.createLinearGradient(0, H - mx, 0, H);
+        g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d6e7f7');
+        ctx.fillStyle = g; ctx.fill();
+        ctx.beginPath();
+        for (i = 0; i < cols; i++) { if (i) ctx.lineTo(i * CW, H - pile[i]); else ctx.moveTo(0, H - pile[0]); }
+        ctx.strokeStyle = 'rgba(160,198,232,0.8)'; ctx.lineWidth = 1.4; ctx.stroke();
+    }
+    function puff(x, y, dx, dy, amount) {
+        var n = Math.min(10, 2 + (amount * 0.7 | 0));
+        for (var i = 0; i < n && puffs.length < 220; i++) {
+            puffs.push({ x: x + (Math.random() - 0.5) * 50, y: y + (Math.random() - 0.5) * 12,
+                vx: dx * 5 * (0.4 + Math.random()) + (Math.random() - 0.5) * 90, vy: -(50 + Math.random() * 150) + dy * 2,
+                s: 5 + Math.random() * 9, life: 0.7 + Math.random() * 0.6, age: 0 });
+        }
+    }
+    var lastP = null;
+    function sweep(x, y) {
+        if (!lastP) { lastP = { x: x, y: y }; return; }
+        var dx = x - lastP.x, dy = y - lastP.y, dist = Math.sqrt(dx * dx + dy * dy);
+        lastP.x = x; lastP.y = y;
+        if (dist < 1) return;
+        var R = 38, str = Math.min(1, dist / 14), removed = 0;
+        var c0 = Math.max(0, ((x - R) / CW) | 0), c1 = Math.min(cols - 1, ((x + R) / CW) | 0);
+        for (var c = c0; c <= c1; c++) {
+            var d = Math.abs(c * CW - x); if (d > R || pile[c] <= 0) continue;
+            if (y < H - pile[c] - 28) continue;         /* the pointer has to touch the snow */
+            var rem = Math.min(pile[c], (1.5 + pile[c] * 0.55) * (1 - d / R) * str);
+            pile[c] -= rem; removed += rem;
+        }
+        if (removed > 0.3) puff(x, y, dx, dy, removed);
+    }
+
     function sprite(kind, px) {
         var c = document.createElement('canvas'); c.width = c.height = px;
         var g = c.getContext('2d'), m = px / 2;
@@ -3654,6 +3707,14 @@
         if (reduce) n = Math.round(n * 0.35);
         while (flakes.length < n) flakes.push(make(true));
         if (flakes.length > n) flakes.length = n;
+        /* snow bank: keep what has already piled up when the window is resized */
+        var nc = Math.ceil(W / CW) + 2, np = new Float32Array(nc), ncap = new Float32Array(nc);
+        var maxH = Math.max(22, Math.min(46, H * 0.055));
+        for (var i = 0; i < nc; i++) {
+            ncap[i] = maxH * (0.72 + 0.18 * Math.sin(i * 0.045 + 1) + 0.1 * Math.sin(i * 0.13 + 2));
+            if (cols) np[i] = Math.min(ncap[i], pile[Math.min(cols - 1, (i * cols / nc) | 0)]);
+        }
+        cols = nc; pile = np; cap = ncap;
     }
     var last = 0, t = 0;
     function frame(ts) {
@@ -3666,6 +3727,8 @@
             f.y += f.vy * dt * k;
             f.x += (wind * (0.25 + f.z) + Math.cos(t * f.fr + f.ph) * f.amp * 0.6) * dt * k;
             f.rot += f.vr * dt * k;
+            var pc = (f.x / CW) | 0;
+            if (pc >= 0 && pc < cols && f.y + f.size * 0.2 >= H - pile[pc] - 1) { deposit(pc, 8 + f.size * 0.8); f.y = H + f.size + 5; }   /* landed */
             if (f.y - f.size > H || f.x > W + 80 || f.x < -80) {
                 var n = make(false);
                 if (f.x > W + 80) n.x = -40 - Math.random() * 40;
@@ -3684,12 +3747,28 @@
             }
         }
         ctx.globalAlpha = 1;
+        relax(); drawPile();
+        for (var q = puffs.length - 1; q >= 0; q--) {            /* snow thrown up by the sweep */
+            var pp = puffs[q]; pp.age += dt;
+            if (pp.age >= pp.life) { puffs.splice(q, 1); continue; }
+            pp.vy += 320 * dt; pp.vx *= 0.99; pp.x += pp.vx * dt; pp.y += pp.vy * dt;
+            ctx.globalAlpha = 0.95 * (1 - pp.age / pp.life);
+            ctx.drawImage(SOFT, pp.x - pp.s, pp.y - pp.s, pp.s * 2, pp.s * 2);
+        }
+        ctx.globalAlpha = 1;
         requestAnimationFrame(frame);
     }
     function start() {
         document.body.appendChild(cv);
         resize();
         window.addEventListener('resize', resize);
+        window.addEventListener('pointermove', function (e) { if (e.pointerType !== 'touch') sweep(e.clientX, e.clientY); }, { passive: true });
+        window.addEventListener('pointerleave', function () { lastP = null; });
+        window.addEventListener('blur', function () { lastP = null; });
+        document.addEventListener('mouseleave', function () { lastP = null; });
+        window.addEventListener('touchstart', function (e) { var t = e.touches[0]; lastP = t ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+        window.addEventListener('touchmove', function (e) { var t = e.touches[0]; if (t) sweep(t.clientX, t.clientY); }, { passive: true });
+        window.addEventListener('touchend', function () { lastP = null; }, { passive: true });
         requestAnimationFrame(frame);
     }
     if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
@@ -4006,6 +4085,145 @@
         schedule(55000);
     }
     schedule(6000);
+})();
+</script>
+
+<script>
+/* ===================== CHRISTMAS: music (synthesised carols, no audio files) ===================== */
+(function () {
+    if (window.__hnbMusic) return; window.__hnbMusic = true;
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    var ctx, master, wet, noiseBuf, begun = false, muted = false, nextStart = 0, pollT = 0, L = 0, evs = [];
+    try { muted = localStorage.getItem('hnbMusicMuted') === '1'; } catch (e) {}
+
+    /* ---- the tunes (public domain): Jingle Bells, We Wish You a Merry Christmas ---- */
+    var SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    function hz(n) { var m = /^([A-G])(#?)(\d)$/.exec(n); return 440 * Math.pow(2, (12 * (+m[3] + 1) + SEMI[m[1]] + (m[2] ? 1 : 0) - 69) / 12); }
+    var JB = [['E5',1],['E5',1],['E5',2],['E5',1],['E5',1],['E5',2],['E5',1],['G5',1],['C5',1.5],['D5',.5],['E5',4],
+              ['F5',1],['F5',1],['F5',1.5],['F5',.5],['F5',1],['E5',1],['E5',1],['E5',.5],['E5',.5],['G5',1],['G5',1],['F5',1],['D5',1],['C5',4]];
+    var JBbass = ['C3','C3','C3','C3','F3','C3','G3','C3'];
+    var WW = [['G5',1],['G5',.5],['A5',.5],['G5',.5],['F#5',.5],['E5',1],['E5',1],['E5',1],['A5',1],['A5',.5],['B5',.5],['A5',.5],['G5',.5],['F#5',1],['D5',1],['D5',1],
+              ['B5',1],['B5',.5],['C6',.5],['B5',.5],['A5',.5],['G5',1],['E5',1],['D5',.5],['D5',.5],['E5',1],['A5',1],['F#5',1],['G5',3]];
+    var WWbass = ['G3','C3','D3','D3','G3','G3','D3','G3'];
+
+    function build() {
+        evs = []; var t = 0, i, sp;
+        function melody(list, spb, vel) { var tt = t; list.forEach(function (n) { evs.push({ t: tt, f: hz(n[0]), d: n[1] * spb, v: vel }); tt += n[1] * spb; }); return tt; }
+        function bass(list, beats, spb) { list.forEach(function (n, b) { evs.push({ t: t + b * beats * spb, f: hz(n), d: beats * spb * 0.9, v: 0.2, bass: 1 }); evs.push({ t: t + (b * beats + beats / 2) * spb, f: hz(n) * 1.5, d: beats * spb * 0.5, v: 0.12, bass: 1 }); }); }
+        /* Jingle Bells x2 with sleigh bells */
+        sp = 0.4;
+        for (i = 0; i < 2; i++) {
+            bass(JBbass, 4, sp);
+            for (var b = 0; b < 32 * 2; b++) evs.push({ t: t + b * sp / 2, shake: 1, v: b % 2 ? 0.035 : 0.06 });
+            t = melody(JB, sp, 0.34);
+        }
+        t += 1.4;
+        /* We Wish You a Merry Christmas x2 (3/4) */
+        sp = 0.5;
+        for (i = 0; i < 2; i++) {
+            t = melody([['D5', 1]], sp, 0.3);
+            bass(WWbass, 3, sp);
+            t = melody(WW, sp, 0.34);
+            t += 0.5;
+        }
+        t += 2.2; L = t;
+    }
+
+    function tone(f, at, dur, v, isBass) {
+        var o = ctx.createOscillator(), g = ctx.createGain(), dec = isBass ? dur + 0.3 : 0.8 + dur * 0.7;
+        o.type = isBass ? 'triangle' : 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(v, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + dec);
+        o.connect(g); g.connect(master);
+        if (!isBass) {                                   /* music-box shimmer: a quick bright overtone */
+            var o2 = ctx.createOscillator(), g2 = ctx.createGain(); o2.type = 'sine'; o2.frequency.value = f * 4.01;
+            g2.gain.setValueAtTime(v * 0.28, at); g2.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+            o2.connect(g2); g2.connect(master); o2.start(at); o2.stop(at + 0.25);
+        }
+        o.start(at); o.stop(at + dec + 0.05); g.connect(wet);
+    }
+    function shake(at, v) {
+        var n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
+        n.buffer = noiseBuf; hp.type = 'bandpass'; hp.frequency.value = 7200; hp.Q.value = 0.8;
+        g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.07);
+        n.connect(hp); hp.connect(g); g.connect(master); n.start(at, Math.random() * 0.1, 0.09);
+    }
+    function schedulePass(t0) {
+        evs.forEach(function (e) { var at = t0 + e.t; if (e.shake) shake(at, e.v); else tone(e.f, at, e.d, e.v, e.bass); });
+    }
+
+    function init() {
+        ctx = new AC();
+        master = ctx.createGain(); master.gain.value = muted ? 0 : 0.5;
+        var comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+        /* soft hall reverb from a generated impulse */
+        var sr = ctx.sampleRate, len = (sr * 1.9) | 0, ir = ctx.createBuffer(2, len, sr);
+        for (var c = 0; c < 2; c++) { var d = ir.getChannelData(c); for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+        var conv = ctx.createConvolver(); conv.buffer = ir; wet = ctx.createGain(); wet.gain.value = 0.32; wet.connect(conv); conv.connect(master);
+        noiseBuf = ctx.createBuffer(1, (sr * 0.2) | 0, sr); var nd = noiseBuf.getChannelData(0); for (var k = 0; k < nd.length; k++) nd[k] = Math.random() * 2 - 1;
+        build();
+        ctx.onstatechange = check;
+    }
+    function begin() {
+        if (begun) return; begun = true; nextStart = ctx.currentTime + 0.2;
+        pollT = setInterval(function () {
+            if (ctx.state !== 'running') return;
+            while (nextStart - ctx.currentTime < 4) { schedulePass(nextStart); nextStart += L; }
+        }, 700);
+        if (ctx.state === 'running') { schedulePass(nextStart); nextStart += L; }
+    }
+    function check() { if (ctx.state === 'running' && !muted) { begin(); ui(); unbind(); } else ui(); }
+
+    /* ---- browsers block sound until the first tap/click/key: start on the very first one ---- */
+    var EV = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
+    function unlock(e) { if (btn && e && e.target === btn) return; if (!muted && ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} } setTimeout(check, 30); }
+    function unbind() { EV.forEach(function (n) { window.removeEventListener(n, unlock, true); }); }
+
+    /* ---- sound on/off button ---- */
+    var btn;
+    function ui() {
+        if (!btn) return;
+        var on = !muted && ctx.state === 'running';
+        btn.textContent = on ? '🔊' : '🔇';
+        btn.title = on ? 'Music on (tap to mute)' : (muted ? 'Music off (tap to play)' : 'Tap anywhere to start the music');
+        btn.classList.toggle('hnb-wait', !muted && !on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    function toggle() {
+        if (!muted && ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} setTimeout(check, 40); return; }   /* first tap on the button just starts the music */
+        muted = !muted;
+        try { localStorage.setItem('hnbMusicMuted', muted ? '1' : '0'); } catch (e) {}
+        if (muted) {
+            master.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+            setTimeout(function () { if (muted) try { ctx.suspend(); } catch (e) {} ui(); }, 250);
+        } else {
+            try { ctx.resume(); } catch (e) {}
+            master.gain.setTargetAtTime(0.5, ctx.currentTime, 0.08);
+            setTimeout(check, 40);
+        }
+        ui();
+    }
+    function mount() {
+        var st = document.createElement('style');
+        st.textContent = '#hnbMusicBtn{position:fixed;right:12px;bottom:14px;z-index:10002;width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.85);' +
+            'background:linear-gradient(#3b9bd0,#1c6a98);color:#fff;font-size:20px;line-height:1;cursor:pointer;box-shadow:0 3px 10px rgba(10,60,100,.35);padding:0;-webkit-tap-highlight-color:transparent}' +
+            '#hnbMusicBtn.hnb-wait{animation:hnbMusicPulse 1.6s ease-in-out infinite}' +
+            '@keyframes hnbMusicPulse{0%,100%{box-shadow:0 3px 10px rgba(10,60,100,.35),0 0 0 0 rgba(59,155,208,.7)}50%{box-shadow:0 3px 10px rgba(10,60,100,.35),0 0 0 10px rgba(59,155,208,0)}}' +
+            '@media print{#hnbMusicBtn{display:none!important}}';
+        document.head.appendChild(st);
+        btn = document.createElement('button'); btn.id = 'hnbMusicBtn'; btn.type = 'button'; btn.setAttribute('aria-label', 'Christmas music on/off');
+        btn.addEventListener('click', function (e) { e.stopPropagation(); toggle(); });
+        ['pointerdown', 'pointerup', 'touchend'].forEach(function (n) { btn.addEventListener(n, function (e) { e.stopPropagation(); }); });
+        document.body.appendChild(btn); ui();
+    }
+    function go() {
+        init(); mount();
+        if (!muted) { try { ctx.resume(); } catch (e) {} EV.forEach(function (n) { window.addEventListener(n, unlock, true); }); setTimeout(check, 80); }
+        document.addEventListener('visibilitychange', function () {
+            if (!begun || muted) return;
+            try { document.hidden ? ctx.suspend() : ctx.resume(); } catch (e) {}
+        });
+    }
+    if (document.body) go(); else document.addEventListener('DOMContentLoaded', go);
 })();
 </script>
 </body>
