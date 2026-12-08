@@ -2289,10 +2289,10 @@
         .wx-loc { opacity: .9; font-size: 12px; }
         .wx-btn { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.5); color: #fff; border-radius: 14px; padding: 3px 12px; font-size: 12px; cursor: pointer; }
 
-
         /* ===== MAIN MENU WEATHER CARD (glass, compact) ===== */
         #step0 .wx-menu {
             position: relative; isolation: isolate; overflow: hidden;
+            flex: 0 0 auto; min-height: 30px; box-sizing: border-box; align-self: center;
             width: fit-content; max-width: 92%; margin: 2px auto 6px;
             padding: 4px 14px; border-radius: 20px;
             display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px 10px;
@@ -2318,6 +2318,7 @@
         #step0 .wx-menu .wx-meta { font-size: 11px; gap: 2px 8px; }
         #step0 .wx-menu .wx-loc { font-size: 10.5px; }
         #step0 .wx-menu .wx-btn { padding: 1px 9px; font-size: 11px; }
+        @media screen and (min-width: 768px) { #step0 .wx-menu { font-size: 13px; padding: 5px 18px; margin: 4px auto 2px; } #step0 .wx-menu .wx-temp { font-size: 18px; } #step0 .wx-menu .wx-icon { font-size: 22px; } }
         @media print { .wx-menu { display: none !important; } }
 
         /* ===== AUTO DAY / NIGHT THEME (screen only, never affects print) ===== */
@@ -4365,7 +4366,9 @@
             (place ? '<div class="wx-loc">📍 ' + esc(place) + '</div>' : '');
     }
 
-    function fetchWeather(lat, lon) {
+    var lastApprox = false;
+    function fetchWeather(lat, lon, approx) {
+        lastApprox = !!approx;
         var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + '&longitude=' + lon +
             '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,is_day&timezone=auto';
         var geo = 'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lon + '&localityLanguage=en';
@@ -4375,24 +4378,53 @@
         ]).then(function (res) {
             if (!res[0] || !res[0].current) throw new Error('no data');
             var g = res[1], place = g ? [g.city || g.locality, g.principalSubdivision].filter(Boolean).join(', ') : '';
-            render(res[0], place);
+            render(res[0], place ? place + (approx ? ' (approx.)' : '') : (approx ? 'Approx. location' : ''));
         }).catch(function () { showError('Weather unavailable'); });
     }
 
+    function gotCoords(lat, lon, approx) {
+        lastPos = { latitude: Number(lat), longitude: Number(lon) };
+        fetchWeather(Number(lat).toFixed(4), Number(lon).toFixed(4), approx);
+    }
+
+    // Fallback: approximate location from the IP address (works on desktop when GPS / location is blocked)
+    function ipFallback(reason) {
+        fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en')
+            .then(function (r) { return r.json(); })
+            .then(function (g) {
+                if (!g || !g.latitude || !g.longitude) throw new Error('no ip loc');
+                gotCoords(g.latitude, g.longitude, true);
+            })
+            .catch(function () {
+                return fetch('https://ipwho.is/')
+                    .then(function (r) { return r.json(); })
+                    .then(function (g) {
+                        if (!g || !g.success || !g.latitude) throw new Error('no ip loc 2');
+                        gotCoords(g.latitude, g.longitude, true);
+                    });
+            })
+            .catch(function () { showError(reason || 'Location unavailable'); });
+    }
+
     function start() {
-        if (!navigator.geolocation) { showError('Location not supported'); return; }
+        var done = false;
         bar.innerHTML = '<span>⏳ Getting weather...</span>';
         if (menuBar) menuBar.innerHTML = '<span>⏳ Getting weather...</span>';
+        function fallback(msg) { if (done) return; done = true; ipFallback(msg); }
+        if (!navigator.geolocation) { fallback('Location not supported'); return; }
+        // safety net: some desktop browsers never answer the location request
+        var guard = setTimeout(function () { fallback('Location unavailable'); }, 8000);
         navigator.geolocation.getCurrentPosition(function (p) {
-            lastPos = p.coords;
-            fetchWeather(p.coords.latitude.toFixed(4), p.coords.longitude.toFixed(4));
+            if (done) return; done = true; clearTimeout(guard);
+            gotCoords(p.coords.latitude, p.coords.longitude, false);
         }, function (e) {
-            showError(e.code === 1 ? 'Allow location to see weather' : 'Location unavailable');
-        }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+            clearTimeout(guard);
+            fallback(e && e.code === 1 ? 'Allow location to see weather' : 'Location unavailable');
+        }, { enableHighAccuracy: false, timeout: 7000, maximumAge: 300000 });
     }
 
     start();
-    setInterval(function () { if (lastPos) fetchWeather(lastPos.latitude.toFixed(4), lastPos.longitude.toFixed(4)); }, 15 * 60 * 1000);
+    setInterval(function () { if (lastPos) fetchWeather(lastPos.latitude.toFixed(4), lastPos.longitude.toFixed(4), lastApprox); }, 15 * 60 * 1000);
 })();
 </script>
 </body>
