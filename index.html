@@ -1669,10 +1669,10 @@
 
             body.print-auto .container {
                 position: absolute !important;
-                top: 4cm !important;
-                left: 2cm !important;
+                top: 9.2cm !important;
+                left: 1.6cm !important;
                 width: 17cm !important;
-                height: 9.5cm !important;
+                height: 8cm !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 border: 2px solid #000 !important;
@@ -2357,7 +2357,13 @@
             body.night #usageModal .usage-stat, body.night #usageModal .usage-chart-wrap, body.night #usageModal .usage-metric,
             body.night #usageModal .usage-csv, body.night #usageModal .usage-range button, body.night #usageModal .usage-range input { background: #1b2740; color: #9fd0ff; }
         }
-    </style>
+    
+        /* note above the Auto / 2W print mode selector */
+        .print-mode-wrap { display: flex; flex-direction: column; gap: 2px; }
+        .print-mode-note { font-size: 10px; font-weight: 700; color: #059669; line-height: 1; letter-spacing: .2px; }
+        @media screen and (max-width: 600px) { .print-mode-wrap { width: 100%; } }
+        @media print { .print-mode-wrap { display: none !important; } }
+</style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
@@ -2390,10 +2396,10 @@
         <div class="input-group"><input type="text" id="destCoords" name="hnbf-dest-coordinates" placeholder="Click map or paste coordinates" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true"></div>
         <button class="btn-live" id="lBtn">📍 My Loc</button>
         <button class="btn-route" id="rBtn">🚀 Generate</button>
-        <select id="printOption">
+        <div class="print-mode-wrap"><small class="print-mode-note">✔ Auto mode updated</small><select id="printOption">
             <option value="2w_3w">2W & 3W Mode</option>
             <option value="auto">Auto Mode</option>
-        </select>
+        </select></div>
         <button class="btn-print" id="pBtn">🖨️ Print</button>
         <button class="btn-save" id="saveBtn" onclick="savePdfWithCustomName()">📱 Save PDF / Mobile Print</button>
     </div>
