@@ -2365,6 +2365,7 @@
         @media print { .print-mode-wrap { display: none !important; } }
 </style>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>window.L || document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');</script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
@@ -3065,6 +3066,8 @@
     }
 
     function executeDrawAndPrint() {
+        if (typeof L === 'undefined') { alert('Map library load වුණේ නැහැ. Internet connection එක බලලා page එක refresh කරන්න.'); return; }
+        if (!map) initMap();
         currentStartLoc = selectedBranchCoords.split(',').map(s => parseFloat(s.trim()));
         currentBranchName = selectedBranchName;
         document.getElementById('currentBranchName').innerText = currentBranchName;
@@ -3137,6 +3140,7 @@
     updateSpeed();
 
     function initMap() {
+        if (map) return;
         map = L.map('map', { zoomControl: false }).setView(currentStartLoc, 13);
         L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
             maxZoom: 20,
